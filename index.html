@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>타밀어 한글 변환기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+                        tamil: ['Noto Sans Tamil', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 출력란 스크롤바를 각 섹션의 밝은 톤과 어울리게 커스터마이징 */
+        .scroll-panel {
+            scrollbar-width: thin;
+            scrollbar-gutter: stable;
+        }
+        .scroll-panel::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .scroll-panel::-webkit-scrollbar-track {
+            background: transparent;
+            border-radius: 9999px;
+        }
+        .scroll-panel::-webkit-scrollbar-thumb {
+            border-radius: 9999px;
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+
+        .scroll-indigo {
+            scrollbar-color: rgba(99, 102, 241, 0.35) rgba(224, 231, 255, 0.45);
+        }
+        .scroll-indigo::-webkit-scrollbar-track {
+            background: rgba(224, 231, 255, 0.45);
+        }
+        .scroll-indigo::-webkit-scrollbar-thumb {
+            background-color: rgba(99, 102, 241, 0.38);
+        }
+        .scroll-indigo::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(79, 70, 229, 0.6);
+        }
+
+        .scroll-emerald {
+            scrollbar-color: rgba(16, 185, 129, 0.35) rgba(209, 250, 229, 0.5);
+        }
+        .scroll-emerald::-webkit-scrollbar-track {
+            background: rgba(209, 250, 229, 0.5);
+        }
+        .scroll-emerald::-webkit-scrollbar-thumb {
+            background-color: rgba(16, 185, 129, 0.38);
+        }
+        .scroll-emerald::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(5, 150, 105, 0.6);
+        }
+
+        .scroll-orange {
+            scrollbar-color: rgba(249, 115, 22, 0.36) rgba(255, 237, 213, 0.55);
+        }
+        .scroll-orange::-webkit-scrollbar-track {
+            background: rgba(255, 237, 213, 0.55);
+        }
+        .scroll-orange::-webkit-scrollbar-thumb {
+            background-color: rgba(249, 115, 22, 0.4);
+        }
+        .scroll-orange::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(234, 88, 12, 0.62);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 text-slate-900 min-h-screen transition-colors">
+    <div class="max-w-4xl mx-auto px-4 py-6 sm:py-10 space-y-6">
+        <header class="text-center sm:text-left space-y-1">
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-orange-600 via-indigo-600 to-emerald-600 bg-clip-text text-transparent">
+                타밀어 한글 변환기
+            </h1>
+            <p class="text-sm text-slate-600">
+                தமிழ்–ஹங்குல் மாற்றி
+            </p>
+        </header>
+
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+            <div class="px-5 py-3 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <label for="tamilInput" class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                    <span>타밀어 / 로마자 입력 (தமிழ் · ISO 15919)</span>
+                </label>
+                <div class="flex items-center gap-3">
+                    <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none">
+                        <input type="checkbox" id="caAsSs" class="rounded border-slate-300 text-rose-500 focus:ring-rose-500">
+                        <span>어두 <span class="font-tamil">ச</span> → <span class="text-rose-600 font-bold">ㅆ</span></span>
+                    </label>
+                    <button type="button" onclick="clearInput()" class="text-xs font-medium text-slate-500 hover:text-rose-600 px-2.5 py-1 rounded-md border border-transparent hover:border-rose-200 hover:bg-rose-50/60 transition">
+                        지우기
+                    </button>
+                </div>
+            </div>
+            <div class="p-4 sm:p-5 bg-white">
+                <textarea id="tamilInput" rows="4"
+                    class="w-full font-tamil text-xl sm:text-2xl leading-relaxed text-slate-900 bg-transparent border-0 focus:ring-0 focus:outline-none resize-y placeholder-slate-400"
+                    placeholder="타밀어(예: வணக்கம்) 또는 로마자(예: vaṇakkam, cōṟu)를 입력하세요...">வணக்கம்
+</textarea>
+            </div>
+            <!-- 입력란 바로 아래: 정밀 표시 (별도 출력란 없이, 높이 고정) -->
+            <div class="px-4 sm:px-5 py-3 bg-indigo-50/70 border-t border-indigo-100">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-semibold text-indigo-700">로마자 정밀 표기 (ISO 15919)</span>
+                    <button type="button" onclick="copyText('romanOutput', this)" class="text-[11px] font-medium text-indigo-700 bg-white/80 hover:bg-indigo-100 border border-indigo-200/80 px-2 py-0.5 rounded transition">복사</button>
+                </div>
+                <div id="romanOutput" class="h-24 overflow-y-auto scroll-panel scroll-indigo rounded-xl bg-white/75 border border-indigo-100/90 px-3.5 py-2.5 font-mono text-base sm:text-lg text-slate-800 leading-relaxed whitespace-pre-wrap break-words"></div>
+            </div>
+        </section>
+
+        <!-- МФА (IPA) 출력란 (로마자 아래, 높이 고정) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-emerald-200/70 overflow-hidden flex flex-col">
+            <div class="px-5 py-3 bg-emerald-50/80 border-b border-emerald-100 flex items-center justify-between">
+                <span class="text-sm font-semibold text-emerald-800">МФА (IPA) 표기</span>
+                <button type="button" onclick="copyText('ipaOutput', this)" class="text-xs font-medium text-emerald-700 bg-white/85 hover:bg-emerald-100 border border-emerald-200/80 px-2.5 py-1 rounded-md transition">복사</button>
+            </div>
+            <div id="ipaOutput" class="h-28 overflow-y-auto scroll-panel scroll-emerald m-3 sm:m-4 rounded-xl bg-emerald-50/35 border border-emerald-100/90 px-4 py-3 font-mono text-base sm:text-lg text-slate-800 leading-relaxed whitespace-pre-wrap break-words"></div>
+        </section>
+
+        <!-- 한글 발음 표기 출력란 (높이 고정) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-orange-200/70 overflow-hidden flex flex-col">
+            <div class="px-5 py-3 bg-orange-50/80 border-b border-orange-100 flex items-center justify-between">
+                <span class="text-sm font-semibold text-orange-800">한글 발음 표기</span>
+                <button type="button" onclick="copyText('hangulOutput', this)" class="text-xs font-medium text-orange-700 bg-white/85 hover:bg-orange-100 border border-orange-200/80 px-2.5 py-1 rounded-md transition">복사</button>
+            </div>
+            <div id="hangulOutput" class="h-36 overflow-y-auto scroll-panel scroll-orange m-3 sm:m-4 rounded-xl bg-orange-50/35 border border-orange-100/90 px-4 py-3 text-lg sm:text-xl text-slate-900 leading-relaxed whitespace-pre-wrap break-words"></div>
+        </section>
+
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-800">안내</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs text-slate-600 leading-relaxed">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                    <div class="font-semibold text-slate-800 mb-1">된소리의 사용</div>
+                    <p>기식성이 대립되는 언어가 아니나,
+                         인도 제언어의 표기의 일치성을 고려하여 거센소리 대신 <strong>된소리</strong>를 사용합니다. (예: <span class="font-tamil">சென்னை</span> → <strong>쩬나이</strong>)</p>
+                </div>
+
+
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="hoverPopup" class="hidden fixed z-50 pointer-events-none max-w-xs w-64 bg-white/95 backdrop-blur-sm border border-slate-200 shadow-xl rounded-xl p-3 space-y-1.5 text-xs">
+        <div id="hoverPopupContent" class="space-y-1.5"></div>
+    </div>
+
+    <script>
+        const VIRAMA = '\u0BCD';
+        const AYTHAM = '\u0B83';
+
+        const INDEP_VOWELS = {
+            '\u0B85': { rom: 'a', jung: 0 }, '\u0B86': { rom: 'ā', jung: 0 },
+            '\u0B87': { rom: 'i', jung: 20 }, '\u0B88': { rom: 'ī', jung: 20 },
+            '\u0B89': { rom: 'u', jung: 13 }, '\u0B8A': { rom: 'ū', jung: 13 },
+            '\u0B8E': { rom: 'e', jung: 5 }, '\u0B8F': { rom: 'ē', jung: 5 },
+            '\u0B90': { rom: 'ai', jung: 1 }, '\u0B92': { rom: 'o', jung: 8 },
+            '\u0B93': { rom: 'ō', jung: 8 }, '\u0B94': { rom: 'au', jung: 0 },
+        };
+
+        const VOWEL_SIGNS = {
+            '\u0BBE': { rom: 'ā', jung: 0 }, '\u0BBF': { rom: 'i', jung: 20 },
+            '\u0BC0': { rom: 'ī', jung: 20 }, '\u0BC1': { rom: 'u', jung: 13 },
+            '\u0BC2': { rom: 'ū', jung: 13 }, '\u0BC6': { rom: 'e', jung: 5 },
+            '\u0BC7': { rom: 'ē', jung: 5 }, '\u0BC8': { rom: 'ai', jung: 1 },
+            '\u0BCA': { rom: 'o', jung: 8 }, '\u0BCB': { rom: 'ō', jung: 8 },
+            '\u0BCC': { rom: 'au', jung: 0 },
+        };
+
+        const PALATAL_JUNG_MAP = { 0: 2, 4: 6, 8: 12, 13: 17, 1: 3, 5: 7, 20: 20 };
+
+        const CONSONANTS = {
+            '\u0B95': { rom: 'k', type: 'plosive', tenseCho: 1, laxCho: 0, jong: 1, group: 'velar', voiceless: true },
+            '\u0B99': { rom: 'ṅ', type: 'nasal', cho: 11, jong: 21, isNasal: true },
+            '\u0B9A': { rom: 'c', type: 'plosive', tenseCho: 13, laxCho: 12, jong: 19, group: 'palatal', voiceless: true },
+            '\u0B9C': { rom: 'j', type: 'fricative', cho: 12, jong: 0, group: 'palatal' },
+            '\u0B9E': { rom: 'ñ', type: 'nasal', cho: 2, jong: 4, isNasal: true, isPalatal: true },
+            '\u0B9F': { rom: 'ṭ', type: 'plosive', tenseCho: 4, laxCho: 3, jong: 19, group: 'retro', voiceless: true },
+            '\u0BA3': { rom: 'ṇ', type: 'nasal', cho: 2, jong: 4, isNasal: true },
+            '\u0BA4': { rom: 't', type: 'plosive', tenseCho: 4, laxCho: 3, jong: 19, group: 'dental', voiceless: true },
+            '\u0BA8': { rom: 'n', type: 'nasal', cho: 2, jong: 4, isNasal: true },
+            '\u0BA9': { rom: 'ṉ', type: 'nasal', cho: 2, jong: 4, isNasal: true }, // ṉ 명시적 비음
+            '\u0BAA': { rom: 'p', type: 'plosive', tenseCho: 8, laxCho: 7, jong: 17, group: 'labial', voiceless: true },
+            '\u0BAE': { rom: 'm', type: 'nasal', cho: 6, jong: 16, isNasal: true },
+            '\u0BAF': { rom: 'y', type: 'approx', cho: 11, jong: 0, isPalatal: true },
+            '\u0BB0': { rom: 'r', type: 'rhotic', cho: 5, jong: 0 },
+            '\u0BB1': { rom: 'ṟ', type: 'rhotic', cho: 5, jong: 0, tenseCho: 4, laxCho: 3, group: 'alv' },
+            '\u0BB2': { rom: 'l', type: 'lateral', cho: 5, jong: 8 },
+            '\u0BB3': { rom: 'ḷ', type: 'lateral', cho: 5, jong: 8 },
+            '\u0BB4': { rom: 'ḻ', type: 'lateral', cho: 5, jong: 8 },
+            '\u0BB5': { rom: 'v', type: 'approx', cho: 7, jong: 0 },
+            '\u0BB6': { rom: 'ś', type: 'fricative', cho: 9, jong: 0, isPalatal: true, group: 'sibilant', voiceless: true },
+            '\u0BB7': { rom: 'ṣ', type: 'fricative', cho: 9, jong: 0, group: 'sibilant', voiceless: true },
+            '\u0BB8': { rom: 's', type: 'fricative', cho: 10, jong: 0, group: 'sibilant', voiceless: true },
+            '\u0BB9': { rom: 'h', type: 'fricative', cho: 18, jong: 0, group: 'glottal' },
+        };
+
+        const CLUSTER_TAILS = new Set(['\u0BAE','\u0BA8','\u0BA9','\u0B9E','\u0BA3','\u0B99','\u0BB2','\u0BB3','\u0BB4']);
+        const IDENTICAL_RESONANT = new Set(['\u0BB0','\u0BB1','\u0BB2','\u0BB3','\u0BB4','\u0BAE','\u0BA8','\u0BA9','\u0B9E','\u0BA3','\u0B99']);
+
+        function composeHangul(cho, jung, jong = 0) {
+            return String.fromCharCode(0xAC00 + (cho * 21 + jung) * 28 + jong);
+        }
+        function isHangulSyllable(ch) {
+            if (!ch || ch.length !== 1) return false;
+            const code = ch.charCodeAt(0);
+            return code >= 0xAC00 && code <= 0xD7A3;
+        }
+        function escapeHtml(str) {
+            return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+        }
+
+        // 로마자 → 타밀어
+        const ROMAN_CONS_MAP = [
+            ['ṅ','\u0B99'],['ñ','\u0B9E'],['ṇ','\u0BA3'],['ṉ','\u0BA9'],
+            ['ṭ','\u0B9F'],['ṟ','\u0BB1'],['ḷ','\u0BB3'],['ḻ','\u0BB4'],
+            ['ś','\u0BB6'],['ṣ','\u0BB7'],
+            ['ng','\u0B99'],['nj','\u0B9E'],['ch','\u0B9A'],['sh','\u0BB7'],
+            ['k','\u0B95'],['g','\u0B95'],['c','\u0B9A'],['j','\u0B9C'],
+            ['t','\u0BA4'],['d','\u0BA4'],['n','\u0BA8'],['p','\u0BAA'],
+            ['b','\u0BAA'],['m','\u0BAE'],['y','\u0BAF'],['r','\u0BB0'],
+            ['l','\u0BB2'],['v','\u0BB5'],['w','\u0BB5'],['s','\u0BB8'],['h','\u0BB9']
+        ];
+        const ROMAN_INDEP_VOWEL_MAP = [
+            ['ai','\u0B90'],['au','\u0B94'],
+            ['ā','\u0B86'],['ī','\u0B88'],['ū','\u0B8A'],['ē','\u0B8F'],['ō','\u0B93'],
+            ['aa','\u0B86'],['ii','\u0B88'],['uu','\u0B8A'],['ee','\u0B8F'],['oo','\u0B93'],
+            ['a','\u0B85'],['i','\u0B87'],['u','\u0B89'],['e','\u0B8E'],['o','\u0B92']
+        ];
+        const ROMAN_VOWEL_SIGN_MAP = [
+            ['ai','\u0BC8'],['au','\u0BCC'],
+            ['ā','\u0BBE'],['ī','\u0BC0'],['ū','\u0BC2'],['ē','\u0BC7'],['ō','\u0BCB'],
+            ['aa','\u0BBE'],['ii','\u0BC0'],['uu','\u0BC2'],['ee','\u0BC7'],['oo','\u0BCB'],
+            ['a',''],['i','\u0BBF'],['u','\u0BC1'],['e','\u0BC6'],['o','\u0BCA']
+        ];
+
+        function matchPrefix(str, pos, table) {
+            const lower = str.slice(pos).toLowerCase();
+            for (const [key, val] of table) {
+                if (lower.startsWith(key)) return { len: key.length, val };
+            }
+            return null;
+        }
+        function romanToTamil(input) {
+            let out = '', i = 0;
+            while (i < input.length) {
+                if (input[i] === 'ḥ') { out += AYTHAM; i++; continue; }
+                const cMatch = matchPrefix(input, i, ROMAN_CONS_MAP);
+                if (cMatch) {
+                    i += cMatch.len;
+                    const vMatch = matchPrefix(input, i, ROMAN_VOWEL_SIGN_MAP);
+                    if (vMatch) { out += cMatch.val + vMatch.val; i += vMatch.len; }
+                    else out += cMatch.val + VIRAMA;
+                    continue;
+                }
+                const ivMatch = matchPrefix(input, i, ROMAN_INDEP_VOWEL_MAP);
+                if (ivMatch) { out += ivMatch.val; i += ivMatch.len; continue; }
+                out += input[i]; i++;
+            }
+            return out;
+        }
+        function normalizeToTamil(text) {
+            if (!text) return '';
+            if (/[a-zA-Zāīūēōṭṇṉḷḻṅñśṣṟḥ]/.test(text)) return romanToTamil(text);
+            return text;
+        }
+
+        function tokenizeTamil(text) {
+            const tokens = [];
+            let i = 0;
+            while (i < text.length) {
+                const ch = text[i];
+                if (ch === AYTHAM && text[i + 1] === '\u0BAA') {
+                    const next = text[i + 2];
+                    if (next && VOWEL_SIGNS[next]) {
+                        tokens.push({ type: 'f_sound', vowel: next, vInfo: VOWEL_SIGNS[next] });
+                        i += 3;
+                    } else {
+                        tokens.push({ type: 'f_sound', vowel: '', vInfo: { rom: 'a', jung: 0 } });
+                        i += 2;
+                    }
+                    continue;
+                }
+                if (CONSONANTS[ch]) {
+                    const next = text[i + 1];
+                    if (next === VIRAMA) {
+                        tokens.push({ type: 'cons_bare', char: ch, info: CONSONANTS[ch] });
+                        i += 2;
+                    } else if (next && VOWEL_SIGNS[next]) {
+                        tokens.push({ type: 'cv', char: ch, vowel: next, info: CONSONANTS[ch], vInfo: VOWEL_SIGNS[next] });
+                        i += 2;
+                    } else {
+                        tokens.push({ type: 'cv', char: ch, vowel: '', info: CONSONANTS[ch], vInfo: { rom: 'a', jung: 0 } });
+                        i += 1;
+                    }
+                } else if (INDEP_VOWELS[ch]) {
+                    tokens.push({ type: 'vowel', char: ch, vInfo: INDEP_VOWELS[ch] });
+                    i += 1;
+                } else if (ch === AYTHAM) {
+                    tokens.push({ type: 'aytham', char: ch });
+                    i += 1;
+                } else {
+                    tokens.push({ type: 'other', char: ch });
+                    i += 1;
+                }
+            }
+            return tokens;
+        }
+
+        function isVoicelessCons(tok) {
+            if (!tok || (tok.type !== 'cons_bare' && tok.type !== 'cv')) return false;
+            const info = tok.info;
+            if (!info) return false;
+            return info.voiceless === true || info.type === 'plosive' || info.type === 'fricative' || info.group === 'sibilant';
+        }
+
+        function isVoicedOrSonorant(tok) {
+            if (!tok) return false;
+            if (tok.type === 'vowel' || tok.type === 'f_sound') return true;
+            if (tok.type !== 'cons_bare' && tok.type !== 'cv') return false;
+            const info = tok.info;
+            if (!info) return false;
+            // 유성음/공명음: 비음, 유음, 접근음, 유성 마찰음(ஜ 등), 또는 파열음의 유성 실현 자리
+            return info.isNasal || info.type === 'lateral' || info.type === 'rhotic' || info.type === 'approx' ||
+                   info.type === 'fricative' && !info.voiceless ||
+                   (info.type === 'plosive' && !info.voiceless);
+        }
+
+        function isSameGroupPlosiveCluster(curr, nextTok) {
+            if (!nextTok || !curr.group) return false;
+            if (nextTok.type !== 'cv' && nextTok.type !== 'cons_bare') return false;
+            if (!nextTok.info || nextTok.info.group !== curr.group) return false;
+            return curr.type === 'plosive' || curr.type === 'fricative';
+        }
+
+        function transliterate(text, opts) {
+            const normalizedText = normalizeToTamil(text);
+            const tokens = tokenizeTamil(normalizedText);
+            let romanResult = '';
+
+            for (const t of tokens) {
+                if (t.type === 'cv') romanResult += t.info.rom + t.vInfo.rom;
+                else if (t.type === 'cons_bare') romanResult += t.info.rom;
+                else if (t.type === 'vowel') romanResult += t.vInfo.rom;
+                else if (t.type === 'aytham') romanResult += 'ḥ';
+                else if (t.type === 'f_sound') romanResult += 'f' + (t.vInfo.rom || '');
+                else romanResult += t.char;
+            }
+
+            let pendingJong = null;
+            const hangulSyllables = [];
+            const hangulHtmlSyllables = [];
+            let ipaResult = '';
+
+            // IPA 매핑 헬퍼
+            const IPA_VOWEL_MAP = {
+                'a': 'a', 'ā': 'aː', 'i': 'i', 'ī': 'iː',
+                'u': 'u', 'ū': 'uː', 'e': 'e', 'ē': 'eː',
+                'ai': 'aj', 'o': 'o', 'ō': 'oː', 'au': 'aw'
+            };
+            const IPA_CONS_MAP = {
+                '\u0B95': 'k', '\u0B99': 'ŋ', '\u0B9A': 'tɕ', '\u0B9C': 'dʑ',
+                '\u0B9E': 'ɲ', '\u0B9F': 'ʈ', '\u0BA3': 'ɳ', '\u0BA4': 't̪',
+                '\u0BA8': 'n̪', '\u0BA9': 'n', '\u0BAA': 'p', '\u0BAE': 'm',
+                '\u0BAF': 'j', '\u0BB0': 'ɾ', '\u0BB1': 'r', '\u0BB2': 'l',
+                '\u0BB3': 'ɭ', '\u0BB4': 'ɻ', '\u0BB5': 'ʋ', '\u0BB6': 'ɕ',
+                '\u0BB7': 'ʂ', '\u0BB8': 's', '\u0BB9': 'h'
+            };
+            const IPA_VOICED_MAP = {
+                '\u0B95': 'ɡ', '\u0B9A': 's', '\u0B9F': 'ɖ', '\u0BA4': 'd̪', '\u0BAA': 'b'
+            };
+
+            const pushSyllable = (str, isAltColor = false) => {
+                hangulSyllables.push(str);
+                hangulHtmlSyllables.push(isAltColor
+                    ? `<span class="text-rose-600 font-bold">${escapeHtml(str)}</span>`
+                    : escapeHtml(str));
+            };
+
+            function stripLastJong() {
+                if (hangulSyllables.length === 0 || !isHangulSyllable(hangulSyllables[hangulSyllables.length - 1])) return false;
+                const lastChar = hangulSyllables[hangulSyllables.length - 1];
+                const code = lastChar.charCodeAt(0) - 0xAC00;
+                const jongIdx = code % 28;
+                if (jongIdx === 0) return false;
+                const updated = String.fromCharCode(lastChar.charCodeAt(0) - jongIdx);
+                hangulSyllables[hangulSyllables.length - 1] = updated;
+                hangulHtmlSyllables[hangulHtmlSyllables.length - 1] =
+                    hangulHtmlSyllables[hangulHtmlSyllables.length - 1].replace(lastChar, updated);
+                return true;
+            }
+
+            function attachJongToPrev(jongCode) {
+                if (hangulSyllables.length === 0 || !isHangulSyllable(hangulSyllables[hangulSyllables.length - 1])) return false;
+                const lastChar = hangulSyllables[hangulSyllables.length - 1];
+                const code = lastChar.charCodeAt(0) - 0xAC00;
+                if (code % 28 !== 0) return false;
+                const updated = String.fromCharCode(lastChar.charCodeAt(0) + jongCode);
+                hangulSyllables[hangulSyllables.length - 1] = updated;
+                hangulHtmlSyllables[hangulHtmlSyllables.length - 1] =
+                    hangulHtmlSyllables[hangulHtmlSyllables.length - 1].replace(lastChar, updated);
+                return true;
+            }
+
+            function flushPending() {
+                if (!pendingJong) return;
+                const c = pendingJong.info;
+                if (c.jong > 0 && c.type !== 'fricative' && attachJongToPrev(c.jong)) {
+                    pendingJong = null;
+                    return;
+                }
+                const cho = c.type === 'plosive' ? (opts.voicelessTense ? c.tenseCho : c.laxCho) : (c.cho ?? 11);
+                pushSyllable(composeHangul(cho, 18, 0));
+                pendingJong = null;
+            }
+
+            for (let i = 0; i < tokens.length; i++) {
+                const t = tokens[i];
+                const prev = tokens[i - 1];
+                const next = tokens[i + 1];
+                const isWordStart = !prev || prev.type === 'other';
+                const isWordEnd = !next || next.type === 'other';
+
+                if (t.type === 'other') {
+                    flushPending();
+                    pushSyllable(t.char);
+                    ipaResult += t.char;
+                    continue;
+                }
+
+                if (t.type === 'f_sound') {
+                    flushPending();
+                    if (t.vowel === '\u0BC8') pushSyllable(composeHangul(17, 0, 0) + '이');
+                    else if (t.vowel === '\u0BCC') pushSyllable(composeHangul(17, 0, 0) + '우');
+                    else pushSyllable(composeHangul(17, t.vInfo.jung, 0));
+                    ipaResult += 'f' + (IPA_VOWEL_MAP[t.vInfo.rom] || t.vInfo.rom || '');
+                    continue;
+                }
+
+                if (t.type === 'aytham') {
+                    flushPending();
+                    attachJongToPrev(19);
+                    ipaResult += 'x';
+                    continue;
+                }
+
+                if (t.type === 'vowel') {
+                    flushPending();
+                    if (t.char === '\u0B90') pushSyllable('아이');
+                    else if (t.char === '\u0B94') pushSyllable('아우');
+                    else pushSyllable(composeHangul(11, t.vInfo.jung, 0));
+                    ipaResult += IPA_VOWEL_MAP[t.vInfo.rom] || t.vInfo.rom || '';
+                    continue;
+                }
+
+                if (t.type === 'cons_bare') {
+                    const c = t.info;
+
+                    // ṟṟ (ற்ற) 특수 규칙: [tr] / 한글 뜨ㄹ(초성)
+                    if (t.char === '\u0BB1' && next && (next.type === 'cv' || next.type === 'cons_bare') && next.char === '\u0BB1') {
+                        flushPending();
+                        pushSyllable('뜨');
+                        ipaResult += 't';
+                        if (next.type === 'cons_bare') {
+                            pushSyllable('르');
+                            ipaResult += 'r';
+                            i++;
+                        }
+                        continue;
+                    }
+
+                    // 같은 조음위치 겹자음 → 앞 자음 무시
+                    if (isSameGroupPlosiveCluster(c, next)) {
+                        ipaResult += IPA_CONS_MAP[t.char] || '';
+                        continue;
+                    }
+
+                    // 동일 유음/비음 연속 → 하나
+                    if (next && next.type === 'cons_bare' && IDENTICAL_RESONANT.has(t.char) && next.char === t.char) {
+                        ipaResult += IPA_CONS_MAP[t.char] || '';
+                        continue;
+                    }
+
+                    // y / v 어말·자음 앞
+                    if (t.char === '\u0BAF') { flushPending(); pushSyllable('이'); ipaResult += 'j'; continue; }
+                    if (t.char === '\u0BB5') { flushPending(); pushSyllable('브'); ipaResult += 'ʋ'; continue; }
+
+                    // ர·ற 어말/자음 앞 → 르 (+ rl 특수)
+                    if (t.char === '\u0BB0' || t.char === '\u0BB1') {
+                        flushPending();
+                        ipaResult += IPA_CONS_MAP[t.char] || 'ɾ';
+                        if (next && (next.type === 'cons_bare' || next.type === 'cv') &&
+                            (next.char === '\u0BB2' || next.char === '\u0BB3' || next.char === '\u0BB4')) {
+                            pushSyllable('르');
+                            if (next.type === 'cons_bare') {
+                                attachJongToPrev(8);
+                                ipaResult += IPA_CONS_MAP[next.char] || 'l';
+                                i++; // 다음 l 소비
+                            }
+                        } else {
+                            pushSyllable('르');
+                        }
+                        continue;
+                    }
+
+                    // ஸ·ஷ·ஶ 어말/자음 앞
+                    if (t.char === '\u0BB8') { flushPending(); pushSyllable('쓰'); ipaResult += 's'; continue; }
+                    if (t.char === '\u0BB7') { flushPending(); pushSyllable('스'); ipaResult += 'ʂ'; continue; }
+                    if (t.char === '\u0BB6') { flushPending(); pushSyllable('시'); ipaResult += 'ɕ'; continue; }
+
+                    // ===== 파열음 핵심 규칙 =====
+                    if (c.type === 'plosive') {
+                        const cho = opts.voicelessTense ? c.tenseCho : c.laxCho;
+                        ipaResult += IPA_CONS_MAP[t.char] || '';
+
+                        // 1) 다음이 CLUSTER_TAILS (m n ñ ṇ ṅ l / ல ள ழ)
+                        //    - bare: 바로 초성+ㅡ+종성으로 결합하고 다음 토큰 소비
+                        //    - cv: pending으로 넘기고, 뒤 cv 분기에서 뜰/끌 등으로 재음절화
+                        if (next && CLUSTER_TAILS.has(next.char)) {
+                            if (next.type === 'cons_bare') {
+                                flushPending();
+                                const tailJong = next.info.jong || 0;
+                                pushSyllable(composeHangul(cho, 18, tailJong));
+                                ipaResult += IPA_CONS_MAP[next.char] || '';
+                                i++; // 다음 공명음 소비
+                                continue;
+                            }
+                            // next가 cv인 경우 (예: ட்லி → 뜰 + 리)
+                            flushPending();
+                            pendingJong = t; // cv 분기에서 prevPendingJong으로 처리
+                            continue;
+                        }
+
+                        // 2) 어말 → 초성 + ㅡ
+                        if (isWordEnd) {
+                            flushPending();
+                            pushSyllable(composeHangul(cho, 18, 0));
+                            continue;
+                        }
+
+                        // 3) 다음이 무성자음 → 받침으로 처리 (pending 설정하지 않음)
+                        if (isVoicelessCons(next)) {
+                            flushPending();
+                            if (c.jong > 0) attachJongToPrev(c.jong);
+                            continue;
+                        }
+
+                        // 4) 다음이 유성자음/기타 → 초성 + ㅡ
+                        flushPending();
+                        pushSyllable(composeHangul(cho, 18, 0));
+                        continue;
+                    }
+
+                    // ===== 비음 처리 (ன 포함) =====
+                    // 비음 뒤에 유성음이 오면 → 받침만 붙이고 초성으로 중복되지 않음
+                    if (c.isNasal) {
+                        flushPending();
+                        ipaResult += IPA_CONS_MAP[t.char] || '';
+                        // 다음이 유성음/공명음/모음이면 받침만 시도
+                        if (next && isVoicedOrSonorant(next)) {
+                            if (!attachJongToPrev(c.jong)) {
+                                // 붙일 곳이 없으면 응/은 등으로 독립
+                                pushSyllable(composeHangul(11, 18, c.jong));
+                            }
+                            // pending을 설정하지 않음 → 뒤 유성음이 초성으로 자연스럽게 이어짐
+                            continue;
+                        }
+                        // 그 외 (어말, 무성 앞 등)
+                        if (!attachJongToPrev(c.jong)) {
+                            pushSyllable(composeHangul(11, 18, c.jong));
+                        }
+                        continue;
+                    }
+
+                    // ங (이미 isNasal이지만 명시적 처리 유지)
+                    if (t.char === '\u0B99') {
+                        if (isWordStart || !attachJongToPrev(21)) pushSyllable('응');
+                        ipaResult += 'ŋ';
+                        pendingJong = null;
+                        continue;
+                    }
+
+                    // ல·ள·ழ
+                    if (t.char === '\u0BB2' || t.char === '\u0BB3' || t.char === '\u0BB4') {
+                        if (isWordStart || !attachJongToPrev(8)) pushSyllable('을');
+                        ipaResult += IPA_CONS_MAP[t.char] || 'l';
+                        pendingJong = null;
+                        continue;
+                    }
+
+                    // 그 외
+                    flushPending();
+                    ipaResult += IPA_CONS_MAP[t.char] || '';
+                    if (c.jong > 0 && c.type !== 'fricative') attachJongToPrev(c.jong);
+                    pendingJong = t;
+                    continue;
+                }
+
+                if (t.type === 'cv') {
+                    const prevPendingJong = pendingJong;
+                    pendingJong = null;
+                    const c = t.info;
+                    let cho = 11;
+                    let isCaAltColor = false;
+                    let ipaCons = IPA_CONS_MAP[t.char] || '';
+
+                    // 앞 파열음 + CLUSTER_TAILS(cv) → 초성+ㅡ+종성 후 현재를 초성으로
+                    if (prevPendingJong && CLUSTER_TAILS.has(t.char)) {
+                        const pc = prevPendingJong.info;
+                        const onsetCho = pc.type === 'plosive' ? (opts.voicelessTense ? pc.tenseCho : pc.laxCho) : (pc.cho ?? 11);
+                        stripLastJong();
+                        // l계열(ல/ள/ழ)은 뜰/끌 등 받침 결합, 그 외 비음(ம/ந/ன/ஞ/ண/ங)은 뜨/끄 + 초성
+                        const isLateralTail = t.char === '\u0BB2' || t.char === '\u0BB3' || t.char === '\u0BB4';
+                        pushSyllable(composeHangul(onsetCho, 18, isLateralTail ? (c.jong || 0) : 0));
+                        cho = c.cho ?? 11;
+                    }
+                    // ṟṟ (ற்ற)의 두 번째 ற → 초성 ㄹ + [r]
+                    else if (t.char === '\u0BB1' && prev && prev.type === 'cons_bare' && prev.char === '\u0BB1') {
+                        cho = 5;
+                        ipaCons = 'r';
+                    }
+                    // 자음 뒤·모음 앞 비음은 받침으로 붙이지 않고 초성만 사용
+                    else if (c.isNasal && prev && (prev.type === 'cons_bare' || prev.type === 'cv' || prev.type === 'vowel')) {
+                        cho = c.cho ?? 11;
+                    }
+                    else if (t.char === '\u0B99') {
+                        if (isWordStart) pushSyllable('응');
+                        else if (prev && (prev.type === 'cv' || prev.type === 'vowel')) attachJongToPrev(21);
+                        cho = 11;
+                    }
+                    else if (t.char === '\u0BB2' || t.char === '\u0BB3' || t.char === '\u0BB4') {
+                        if (isWordStart) pushSyllable('을');
+                        else if (prev && (prev.type === 'cv' || prev.type === 'vowel')) attachJongToPrev(8);
+                        cho = 5;
+                    }
+                    else if (t.char === '\u0B9A') {
+                        if (isWordStart) {
+                            if (opts.caAsSs) { cho = 10; isCaAltColor = true; ipaCons = 's'; }
+                            else { cho = 13; ipaCons = 'tɕ'; }
+                        } else if (prev && prev.type === 'cons_bare' && prev.char === '\u0B9A') { cho = 13; ipaCons = 'tɕ'; }
+                        else if (prev && prev.type === 'cons_bare' && prev.info.isNasal) { cho = 12; ipaCons = 'dʑ'; }
+                        else if (prev && (prev.type === 'cv' || prev.type === 'vowel')) { cho = 10; ipaCons = 's'; }
+                        else { cho = 13; ipaCons = 'tɕ'; }
+                    }
+                    else if (c.type === 'plosive') {
+                        if (isWordStart) cho = opts.voicelessTense ? c.tenseCho : c.laxCho;
+                        else if (prev && prev.type === 'cons_bare' && prev.info.group === c.group) cho = opts.voicelessTense ? c.tenseCho : c.laxCho;
+                        else if (prev && ((prev.type === 'cv' || prev.type === 'vowel') || (prev.type === 'cons_bare' && prev.info.isNasal))) {
+                            cho = c.laxCho;
+                            if (IPA_VOICED_MAP[t.char]) ipaCons = IPA_VOICED_MAP[t.char];
+                        }
+                        else cho = opts.voicelessTense ? c.tenseCho : c.laxCho;
+                    } else {
+                        cho = c.cho ?? 11;
+                    }
+
+                    let jung = t.vInfo.jung;
+                    if (c.isPalatal && PALATAL_JUNG_MAP[jung] !== undefined) jung = PALATAL_JUNG_MAP[jung];
+
+                    if (t.vowel === '\u0BC8') pushSyllable(composeHangul(cho, 0, 0) + '이', isCaAltColor);
+                    else if (t.vowel === '\u0BCC') pushSyllable(composeHangul(cho, 0, 0) + '우', isCaAltColor);
+                    else pushSyllable(composeHangul(cho, jung, 0), isCaAltColor);
+
+                    ipaResult += ipaCons + (IPA_VOWEL_MAP[t.vInfo.rom] || t.vInfo.rom || '');
+                }
+            }
+
+            flushPending();
+            return {
+                roman: romanResult,
+                ipa: ipaResult,
+                hangul: hangulSyllables.join(''),
+                hangulHtml: hangulHtmlSyllables.join('')
+            };
+        }
+
+        // UI
+        const inputEl = document.getElementById('tamilInput');
+        const hangulOut = document.getElementById('hangulOutput');
+        const romanOut = document.getElementById('romanOutput');
+        const ipaOut = document.getElementById('ipaOutput');
+        const caAsSsEl = document.getElementById('caAsSs');
+
+        function updateConversion() {
+            const text = inputEl.value;
+            const opts = { voicelessTense: true, caAsSs: Boolean(caAsSsEl && caAsSsEl.checked) };
+            const res = transliterate(text, opts);
+            const hasInput = Boolean(text && text.trim());
+            if (!hasInput) {
+                hangulOut.textContent = '변환 결과가 여기에 표시됩니다.';
+                hangulOut.classList.add('text-slate-400', 'dark:text-slate-500');
+                romanOut.textContent = 'Result will appear here.';
+                romanOut.classList.add('text-slate-400', 'dark:text-slate-500');
+                if (ipaOut) {
+                    ipaOut.textContent = 'IPA result will appear here.';
+                    ipaOut.classList.add('text-slate-400', 'dark:text-slate-500');
+                }
+                return;
+            }
+            hangulOut.innerHTML = res.hangulHtml || '';
+            hangulOut.classList.remove('text-slate-400', 'dark:text-slate-500');
+            romanOut.textContent = res.roman || '';
+            romanOut.classList.remove('text-slate-400', 'dark:text-slate-500');
+            if (ipaOut) {
+                ipaOut.textContent = res.ipa || '';
+                ipaOut.classList.remove('text-slate-400', 'dark:text-slate-500');
+            }
+        }
+
+        function clearInput() { inputEl.value = ''; updateConversion(); inputEl.focus(); }
+
+        function copyText(elementId, btn) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            const text = el.innerText || el.textContent || '';
+            if (!text.trim()) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                const original = btn.textContent;
+                btn.textContent = '복사됨!';
+                setTimeout(() => { btn.textContent = original; }, 1200);
+            } catch (err) { console.error(err); }
+            finally { document.body.removeChild(textarea); }
+        }
+
+        inputEl.addEventListener('input', updateConversion);
+        if (caAsSsEl) caAsSsEl.addEventListener('change', updateConversion);
+
+        // 호버
+        const hoverPopup = document.getElementById('hoverPopup');
+        const hoverPopupContent = document.getElementById('hoverPopupContent');
+        function getWordAtIndex(text, idx) {
+            if (!text || idx < 0 || idx > text.length) return '';
+            let start = idx; while (start > 0 && !/\s/.test(text[start - 1])) start--;
+            let end = idx; while (end < text.length && !/\s/.test(text[end])) end++;
+            return text.slice(start, end).trim();
+        }
+        function renderHoverPopup(word, event) {
+            if (!word || !word.trim()) { hoverPopup.classList.add('hidden'); return; }
+            const opts = { voicelessTense: true, caAsSs: Boolean(caAsSsEl && caAsSsEl.checked) };
+            const res = transliterate(word, opts);
+            hoverPopupContent.innerHTML = `
+                <div class="flex items-start gap-2"><span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">원문</span><span class="font-tamil font-medium text-slate-800 break-all">${escapeHtml(word)}</span></div>
+                <div class="flex items-start gap-2"><span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">로마</span><span class="font-mono text-indigo-700 break-all">${escapeHtml(res.roman)}</span></div>
+                <div class="flex items-start gap-2"><span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-50 text-orange-700">한글</span><span class="font-medium text-orange-700 break-all">${res.hangulHtml}</span></div>`;
+            hoverPopup.classList.remove('hidden');
+            const pad = 14;
+            let x = event.clientX + pad, y = event.clientY + pad;
+            const rect = hoverPopup.getBoundingClientRect();
+            if (x + rect.width > window.innerWidth - 8) x = event.clientX - rect.width - pad;
+            if (y + rect.height > window.innerHeight - 8) y = event.clientY - rect.height - pad;
+            hoverPopup.style.left = Math.max(8, x) + 'px';
+            hoverPopup.style.top = Math.max(8, y) + 'px';
+        }
+        function attachHoverHandler(el, mode) {
+            el.addEventListener('mousemove', (e) => {
+                const rawWords = inputEl.value.trim().split(/\s+/).filter(Boolean);
+                if (rawWords.length === 0) { hoverPopup.classList.add('hidden'); return; }
+                let word = '';
+                if (mode === 'input') {
+                    const idx = el.selectionStart || 0;
+                    word = getWordAtIndex(el.value, idx) || rawWords[0];
+                } else {
+                    const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+                    if (range && range.startContainer && range.startContainer.textContent) {
+                        const w = getWordAtIndex(range.startContainer.textContent, range.startOffset);
+                        if (w) {
+                            const matchIdx = rawWords.findIndex(rw => {
+                                const r = transliterate(rw, { voicelessTense: true, caAsSs: Boolean(caAsSsEl && caAsSsEl.checked) });
+                                return (mode === 'roman' ? r.roman : r.hangul).includes(w) || rw.includes(w);
+                            });
+                            word = matchIdx >= 0 ? rawWords[matchIdx] : rawWords[0];
+                        } else if (el.textContent) word = rawWords[0];
+                    }
+                }
+                renderHoverPopup(word, e);
+            });
+            el.addEventListener('mouseleave', () => hoverPopup.classList.add('hidden'));
+        }
+        attachHoverHandler(inputEl, 'input');
+        attachHoverHandler(romanOut, 'roman');
+        if (ipaOut) attachHoverHandler(ipaOut, 'roman');
+        attachHoverHandler(hangulOut, 'hangul');
+
+        updateConversion();
+    </script>
+</body>
+</html>
